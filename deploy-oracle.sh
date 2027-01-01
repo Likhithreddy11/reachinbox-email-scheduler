@@ -75,10 +75,17 @@ done
 echo "==> Verifying Redis persistence (AOF + noeviction)..."
 REDIS_PW="$(grep -E '^REDIS_PASSWORD=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- | tr -d '\r" ')"
 docker compose -f "${COMPOSE_FILE}" --env-file "${ENV_FILE}" exec -T -e REDISCLI_AUTH="${REDIS_PW}" redis \
-  redis-cli CONFIG GET appendonly maxmemory-policy
+  redis-cli CONFIG GET appendonly appendfsync maxmemory-policy
 
-echo "==> Container status:"
-docker compose -f "${COMPOSE_FILE}" --env-file "${ENV_FILE}" ps
+echo "==> Verifying migration exit status and independent worker state..."
+docker compose -f "${COMPOSE_FILE}" --env-file "${ENV_FILE}" ps --all
+
+echo "==> Verifying no internal ports (4000/5432/6379) are published on host..."
+if docker compose -f "${COMPOSE_FILE}" --env-file "${ENV_FILE}" ps --format '{{.Name}}: {{.Ports}}' | grep -E ':(4000|5432|6379)->'; then
+  echo "ERROR: Internal service port is unexpectedly published!"
+  exit 1
+fi
+echo "    OK — only Caddy ports (80/443) are published."
 
 echo ""
 echo "==> Verifying public HTTPS endpoints (may take 15-30s on first run for Let's Encrypt)..."

@@ -64,26 +64,14 @@ In OCI Console → **Networking → Virtual Cloud Networks → your VCN → Subn
 ## Step 3: SSH In & Install Docker (Ubuntu ARM64)
 
 ```bash
-ssh -i /path/to/oracle.key ubuntu@<YOUR_VM_PUBLIC_IP>
+ssh -i ~/.ssh/reachinbox_oracle_ed25519 ubuntu@<YOUR_VM_PUBLIC_IP>
 
-# Update packages & install Docker Engine + Compose v2
-sudo apt-get update && sudo apt-get upgrade -y
-curl -fsSL https://get.docker.com | sudo sh
-sudo usermod -aG docker ubuntu
+# Clone using a fine-grained read-only GitHub PAT or deploy key (never commit the token!)
+git clone https://github.com/Likhithreddy11/reachinbox-email-scheduler.git
+cd reachinbox-email-scheduler
 
-# Open OS firewall (Ubuntu images on OCI have restrictive default iptables rules!)
-sudo apt-get install -y ufw
-sudo ufw allow 22/tcp
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
-sudo ufw allow 443/udp
-sudo ufw --force enable
-
-# Also allow 80/443 in OCI default iptables if netfilter-persistent is active
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p udp --dport 443 -j ACCEPT
-sudo netfilter-persistent save 2>/dev/null || true
+# One-shot idempotent provisioning: security updates, Docker Engine, Compose v2, UFW & OCI iptables
+sudo bash scripts/setup-oracle-vm.sh
 
 # Re-login so the `docker` group applies
 exit

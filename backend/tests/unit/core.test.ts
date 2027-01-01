@@ -9,6 +9,7 @@ import { normalizeAndDeduplicateRecipients, isValidEmail } from '../../src/utils
 import { classifySmtpError, buildStableMessageId } from '../../src/services/smtpService';
 import { formatUtcHourWindow } from '../../src/rateLimiter/hourlyLimiter';
 import { sanitizeErrorMessage } from '../../src/utils/errors';
+import { getEnv, resetEnvCache, getFrontendBaseUrl, getSessionCookieOptions } from '../../src/config/env';
 
 describe('crypto utilities', () => {
   const key = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
@@ -107,5 +108,80 @@ describe('rate limiter helpers and error sanitization', () => {
     expect(sanitized).not.toContain('secret');
     expect(sanitized).not.toContain('abc.def.ghi');
     expect(sanitized).toContain('[REDACTED]');
+  });
+});
+
+describe('production environment validation', () => {
+  const baseProdEnv = {
+    NODE_ENV: 'production',
+    PORT: '10000',
+    API_PUBLIC_URL: 'https://reachinbox-api.onrender.com',
+    FRONTEND_URL: 'https://reachinbox-frontend.onrender.com/',
+    CORS_ORIGIN: 'https://reachinbox-frontend.onrender.com/',
+    DATABASE_URL: 'postgresql://user:pass@db.internal:5432/reachinbox',
+    REDIS_URL: 'rediss://default:pass@redis.internal:6379',
+    SESSION_SECRET: 'a-very-strong-production-secret-at-least-32-chars',
+    ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    GOOGLE_CLIENT_ID: 'prod-client-id.apps.googleusercontent.com',
+    GOOGLE_CLIENT_SECRET: 'prod-client-secret',
+    GOOGLE_CALLBACK_URL: 'https://reachinbox-api.onrender.com/api/auth/google/callback',
+    SMTP_TRANSPORT_MODE: 'ethereal',
+    SESSION_COOKIE_SAME_SITE: 'none',
+    SESSION_COOKIE_SECURE: 'true',
+  };
+
+  function withEnv(overrides: Record<string, string | undefined>, fn: () => void) {
+    const snapshot = { ...process.env };
+    try {
+      for (const key of Object.keys(baseProdEnv)) {
+        delete process.env[key];
+      }
+      Object.assign(process.env, baseProdEnv, overrides);
+      for (const [k, v] of Object.entries(overrides)) {
+        if (v === undefined) delete process.env[k];
+      }
+      resetEnvCache();
+      fn();
+    } finally {
+      process.env = snapshot;
+      resetEnvCache();
+    }
+  }
+
+  it('accepts valid production configuration and strips trailing slashes', () => {
+    withEnv({}, () => {
+      const env = getEnv();
+      expect(getFrontendBaseUrl(env)).toBe('https://reachinbox-frontend.onrender.com');
+      expect(getSessionCookieOptions(env)).toMatchObject({
+        httpOnly: true,
+        sameSite: 'none',
+        secure: true,
+        path: '/',
+      });
+    });
+  });
+
+  it('rejects localhost URLs in production', () => {
+    withEnv({ FRONTEND_URL: 'http://localhost:5173' }, () => {
+      expect(() => getEnv()).toThrow(/FRONTEND_URL/);
+    });
+    withEnv({ GOOGLE_CALLBACK_URL: 'http://localhost:4000/api/auth/google/callback' }, () => {
+      expect(() => getEnv()).toThrow(/GOOGLE_CALLBACK_URL/);
+    });
+    withEnv({ CORS_ORIGIN: 'http://127.0.0.1:5173' }, () => {
+      expect(() => getEnv()).toThrow(/CORS_ORIGIN/);
+    });
+  });
+
+  it('rejects json-test transport in production', () => {
+    withEnv({ SMTP_TRANSPORT_MODE: 'json-test' }, () => {
+      expect(() => getEnv()).toThrow(/json-test/);
+    });
+  });
+
+  it('rejects SameSite=None when Secure=false', () => {
+    withEnv({ SESSION_COOKIE_SAME_SITE: 'none', SESSION_COOKIE_SECURE: 'false' }, () => {
+      expect(() => getEnv()).toThrow(/SESSION_COOKIE_SAME_SITE/);
+    });
   });
 });

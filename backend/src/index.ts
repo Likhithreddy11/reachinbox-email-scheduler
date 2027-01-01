@@ -37,9 +37,17 @@ async function bootstrap(): Promise<void> {
   outboxDispatcher.start();
 
   const server = http.createServer(app);
-  server.listen(env.PORT, () => {
+  server.listen(env.PORT, '0.0.0.0', () => {
     logger.info(
-      { port: env.PORT, env: env.NODE_ENV, frontendUrl: env.FRONTEND_URL },
+      {
+        port: env.PORT,
+        host: '0.0.0.0',
+        env: env.NODE_ENV,
+        frontendUrl: env.FRONTEND_URL,
+        apiPublicUrl: env.API_PUBLIC_URL,
+        trustProxy: env.TRUST_PROXY,
+        cookieSameSite: env.SESSION_COOKIE_SAME_SITE,
+      },
       'ReachInbox Scheduler API listening',
     );
   });

@@ -1,6 +1,6 @@
 import { getEnv } from './config/env';
 import { logger } from './config/logger';
-import { disconnectPrisma, getPrisma } from './db/prisma';
+import { checkDatabaseHealth, disconnectPrisma, getPrisma } from './db/prisma';
 import { createRedisClient } from './db/redis';
 import { DistributedRateLimiter } from './rateLimiter/hourlyLimiter';
 import { closeEmailQueue, getEmailQueue } from './queue/queue';
@@ -16,6 +16,20 @@ async function bootstrap(): Promise<void> {
 
   const workerRedis = createRedisClient();
   const rateLimitRedis = createRedisClient();
+
+  // Verify database and Redis connectivity independently of the API service
+  const [postgresReady, redisReady] = await Promise.all([
+    checkDatabaseHealth(),
+    rateLimitRedis
+      .ping()
+      .then((res) => res === 'PONG')
+      .catch(() => false),
+  ]);
+  logger.info(
+    { postgres: postgresReady, redis: redisReady },
+    'Worker dependency connectivity check completed',
+  );
+
   const rateLimiter = new DistributedRateLimiter(rateLimitRedis, env.RATE_LIMIT_PREFIX);
   const smtpAdapter = new NodemailerSmtpAdapter();
 

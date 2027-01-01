@@ -4,7 +4,7 @@ import {
   exchangeGoogleCodeAndVerify,
   upsertUserAndDefaultSenders,
 } from '../auth/googleOAuth';
-import { getEnv } from '../config/env';
+import { getEnv, getFrontendBaseUrl, getSessionCookieOptions } from '../config/env';
 import { generateRandomToken, timingSafeEqualStrings } from '../utils/crypto';
 import { AppError } from '../utils/errors';
 
@@ -28,8 +28,9 @@ export async function handleGoogleCallback(
   _next: NextFunction,
 ): Promise<void> {
   const env = getEnv();
+  const frontendUrl = getFrontendBaseUrl(env);
   const redirectWithError = (code: string) => {
-    res.redirect(`${env.FRONTEND_URL}/login?error=${encodeURIComponent(code)}`);
+    res.redirect(`${frontendUrl}/login?error=${encodeURIComponent(code)}`);
   };
 
   try {
@@ -69,7 +70,7 @@ export async function handleGoogleCallback(
       req.session.save((err) => (err ? reject(err) : resolve()));
     });
 
-    res.redirect(`${env.FRONTEND_URL}/dashboard`);
+    res.redirect(`${frontendUrl}/dashboard`);
   } catch (err) {
     const code = err instanceof AppError ? err.code.toLowerCase() : 'oauth_failed';
     redirectWithError(code);
@@ -100,11 +101,12 @@ export function logout(req: Request, res: Response, next: NextFunction): void {
   const env = getEnv();
   req.session.destroy((err) => {
     if (err) return next(err);
+    const { httpOnly, sameSite, secure, path } = getSessionCookieOptions(env);
     res.clearCookie(env.SESSION_COOKIE_NAME, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: env.NODE_ENV === 'production',
-      path: '/',
+      httpOnly,
+      sameSite,
+      secure,
+      path,
     });
     res.json({
       success: true,

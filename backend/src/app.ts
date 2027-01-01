@@ -8,12 +8,12 @@ import rateLimit from 'express-rate-limit';
 import pinoHttp from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 import { PrismaClient } from '@prisma/client';
-import { getEnv, getAllowedOrigins } from './config/env';
+import { getEnv, getAllowedOrigins, getSessionCookieOptions } from './config/env';
 import { logger } from './config/logger';
 import { PostgresSessionStore } from './auth/sessionStore';
 import { createAuthRouter } from './api/auth.routes';
 import { createEmailRouter } from './api/email.routes';
-import { openApiSpec } from './api/openapi';
+import { buildOpenApiSpec } from './api/openapi';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { EmailService } from './services/emailService';
 import { OutboxDispatcher } from './queue/outboxDispatcher';
@@ -44,10 +44,10 @@ export function createApp(options: CreateAppOptions): Express {
     next();
   });
 
-  // Security headers
+  // Security headers (cross-origin CORP required for separate Render static frontend & API subdomains)
   app.use(
     helmet({
-      crossOriginResourcePolicy: { policy: 'same-site' },
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
 
@@ -116,15 +116,23 @@ export function createApp(options: CreateAppOptions): Express {
       resave: false,
       saveUninitialized: false,
       rolling: true,
-      cookie: {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: env.NODE_ENV === 'production',
-        maxAge: env.SESSION_TTL_MS,
-        path: '/',
-      },
+      cookie: getSessionCookieOptions(env),
     }),
   );
+
+  // Root metadata endpoint (unauthenticated)
+  app.get('/', (_req: Request, res: Response) => {
+    res.json({
+      success: true,
+      data: {
+        service: 'reachinbox-api',
+        status: 'ok',
+        health: '/api/health',
+        ready: '/api/ready',
+        docs: '/api/docs',
+      },
+    });
+  });
 
   // Health & readiness endpoints (unauthenticated)
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -153,6 +161,8 @@ export function createApp(options: CreateAppOptions): Express {
   });
 
   // OpenAPI / Swagger docs
+  const openApiServerUrl = env.API_PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL;
+  const openApiSpec = buildOpenApiSpec(openApiServerUrl);
   app.get('/api/docs/openapi.json', (_req: Request, res: Response) => {
     res.json(openApiSpec);
   });

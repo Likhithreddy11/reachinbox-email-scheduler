@@ -1,12 +1,17 @@
-export const openApiSpec = {
-  openapi: '3.0.3',
-  info: {
-    title: 'ReachInbox Email Scheduler API',
-    version: '1.0.0',
-    description:
-      'Production-oriented distributed email job scheduler backed by PostgreSQL, BullMQ, Redis, Nodemailer (Ethereal SMTP), and Google OAuth 2.0.',
-  },
-  servers: [{ url: 'http://localhost:4000', description: 'Local development server' }],
+export function buildOpenApiSpec(serverUrl?: string) {
+  const servers = serverUrl
+    ? [{ url: serverUrl.replace(/\/+$/, ''), description: 'Configured API server' }]
+    : [{ url: '/', description: 'Current API server' }];
+
+  return {
+    openapi: '3.0.3',
+    info: {
+      title: 'ReachInbox Email Scheduler API',
+      version: '1.0.0',
+      description:
+        'Production-oriented distributed email job scheduler backed by PostgreSQL, BullMQ, Redis, Nodemailer (Ethereal SMTP), and Google OAuth 2.0.',
+    },
+    servers,
   tags: [
     { name: 'System', description: 'Health and readiness probes' },
     { name: 'Auth', description: 'Google OAuth 2.0 and session management' },
@@ -188,3 +193,6 @@ export const openApiSpec = {
     },
   },
 };
+}
+
+export const openApiSpec = buildOpenApiSpec();

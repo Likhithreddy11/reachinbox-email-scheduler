@@ -44,10 +44,10 @@ export function createApp(options: CreateAppOptions): Express {
     next();
   });
 
-  // Security headers (cross-origin CORP required for separate Render static frontend & API subdomains)
+  // Security headers (same-site CORP protects API resources when served behind Caddy same-origin proxy)
   app.use(
     helmet({
-      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      crossOriginResourcePolicy: { policy: 'same-site' },
     }),
   );
 

@@ -1,0 +1,31 @@
+# Caddy HTTPS reverse proxy for ReachInbox Email Scheduler
+# Serves frontend (/) and Express API (/api/*) on ONE domain with automatic Let's Encrypt TLS.
+# Because frontend and API share the same origin, HTTP-only session cookies use SameSite=Lax; Secure
+# and work reliably in Chrome, Edge, Firefox, Safari, and Incognito with zero third-party cookie issues.
+
+{$APP_DOMAIN} {
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    # Express API (preserves Host, X-Forwarded-Proto, X-Forwarded-For, Cookies, CSRF headers)
+    handle /api/* {
+        reverse_proxy api:4000
+    }
+
+    # React/Vite SPA served by Nginx
+    handle {
+        reverse_proxy frontend:80
+    }
+
+    log {
+        output stdout
+        format console
+    }
+}

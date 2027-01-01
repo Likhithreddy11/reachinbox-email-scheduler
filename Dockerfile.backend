@@ -1,0 +1,40 @@
+# Production ARM64/AMD64 backend image (shared by migrate, api, and worker services)
+FROM node:22-alpine AS builder
+WORKDIR /app
+
+# Required for Prisma query/migration engines on Alpine Linux (including linux-musl-arm64)
+RUN apk add --no-cache openssl libc6-compat
+
+# Copy workspace manifests first for deterministic layer caching
+COPY package.json package-lock.json ./
+COPY backend/package.json ./backend/
+COPY frontend/package.json ./frontend/
+
+# Install backend workspace dependencies (includes prisma CLI & tsc for build/migrations)
+RUN npm ci --workspace=backend --include-workspace-root
+
+# Copy backend source + Prisma schema/migrations and build
+COPY backend ./backend
+RUN npm --workspace=backend run db:generate
+RUN npm --workspace=backend run build
+
+# ---------------------------------------------------------------------------
+FROM node:22-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+# OpenSSL 3 + libc6-compat required by Prisma on Alpine (ARM64 & AMD64)
+RUN apk add --no-cache openssl libc6-compat wget
+
+COPY package.json package-lock.json ./
+COPY backend/package.json ./backend/
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/backend/dist ./backend/dist
+COPY --from=builder /app/backend/prisma ./backend/prisma
+
+WORKDIR /app/backend
+USER node
+
+EXPOSE 4000
+CMD ["node", "dist/index.js"]

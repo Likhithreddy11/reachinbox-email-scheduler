@@ -1,0 +1,35 @@
+# Single local reverse proxy for ngrok HTTPS tunneling (binds ONLY to 127.0.0.1:8080)
+# Exposes ONE entry point to ngrok; PostgreSQL (5432), Redis (6379), and API (4000) stay strictly local.
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static 127.0.0.1/32 ::1/128
+	}
+}
+
+http://127.0.0.1:8080 {
+	encode gzip zstd
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Express API reverse proxy (preserves cookies, CSRF headers, and HTTPS scheme from ngrok)
+	handle /api/* {
+		reverse_proxy 127.0.0.1:4000 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {http.request.header.Host}
+		}
+	}
+
+	# Built React + Vite SPA with client-side router fallback
+	handle {
+		root * frontend/dist
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -36,12 +36,13 @@ async function bootstrap(): Promise<void> {
   // Start durable outbox dispatcher so pending DB commits are flushed immediately to BullMQ
   outboxDispatcher.start();
 
+  const host = process.env.HOST?.trim() || '0.0.0.0';
   const server = http.createServer(app);
-  server.listen(env.PORT, '0.0.0.0', () => {
+  server.listen(env.PORT, host, () => {
     logger.info(
       {
         port: env.PORT,
-        host: '0.0.0.0',
+        host,
         env: env.NODE_ENV,
         frontendUrl: env.FRONTEND_URL,
         apiPublicUrl: env.API_PUBLIC_URL,

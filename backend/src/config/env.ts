@@ -126,13 +126,12 @@ export function getEnv(): Env {
     throw new Error('SESSION_COOKIE_SAME_SITE=none requires SESSION_COOKIE_SECURE=true.');
   }
 
-  // Enforce production URL hygiene: reject localhost/loopback endpoints in production
+  // Enforce production URL hygiene: reject localhost/loopback on public browser-facing URLs
+  // (Internal DATABASE_URL/REDIS_URL may legitimately bind 127.0.0.1 when co-located behind a reverse proxy.)
   if (parsed.data.NODE_ENV === 'production') {
     const prodUrlChecks: Array<[string, string]> = [
       ['FRONTEND_URL', parsed.data.FRONTEND_URL],
       ['GOOGLE_CALLBACK_URL', parsed.data.GOOGLE_CALLBACK_URL],
-      ['DATABASE_URL', parsed.data.DATABASE_URL],
-      ['REDIS_URL', parsed.data.REDIS_URL],
     ];
     if (parsed.data.API_PUBLIC_URL) {
       prodUrlChecks.push(['API_PUBLIC_URL', parsed.data.API_PUBLIC_URL]);

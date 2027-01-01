@@ -197,6 +197,49 @@ npm.cmd run test:load          # 1000-job synthetic load test (isolated transpor
 
 ---
 
+## Free Local Public Hosting (ngrok HTTPS + Caddy, ₹0 / No Credit Card)
+
+When cloud hosting is unavailable (no credit card / zero budget), the complete app can be hosted directly from Windows behind **Caddy** (single local reverse proxy on `127.0.0.1:8080`) + **ngrok** free HTTPS static domain:
+
+```
+Internet (HTTPS)
+   │
+   ▼
+ngrok (free static dev domain: https://<your-domain>.ngrok-free.dev)
+   │
+   ▼
+Caddy reverse proxy (127.0.0.1:8080, admin off)
+   ├── /api/*  ──► Express API (127.0.0.1:4000, TRUST_PROXY=1, SameSite=Lax; Secure)
+   └── /*      ──► frontend/dist (built React + Vite SPA with router fallback)
+
+Strictly local only (never exposed through ngrok):
+   ├── PostgreSQL 16 (127.0.0.1:5432, persistent data directory)
+   ├── Redis 7.4 (127.0.0.1:6379, appendonly yes, everysec, noeviction, password auth)
+   └── Independent BullMQ Worker (node backend/dist/worker.js)
+```
+
+### Quick Commands
+```powershell
+# 1. Start reverse proxy (from repo root)
+caddy run --config Caddyfile.local
+
+# 2. Authenticate ngrok once (free account, no credit card) and expose ONLY port 8080
+ngrok config add-authtoken <YOUR_NGROK_AUTHTOKEN>
+ngrok http --domain=<your-domain>.ngrok-free.dev 8080
+```
+
+### Google OAuth for External Recruiter Access
+1. **OAuth consent screen**: choose **External** and set publishing status to **In Production** (for basic `openid email profile` scopes so any recruiter Gmail can sign in), *or* add specific recruiter Gmail addresses under **Test users** while in Testing mode.
+2. **Authorized JavaScript origins**: `https://<your-domain>.ngrok-free.dev`
+3. **Authorized redirect URIs**: `https://<your-domain>.ngrok-free.dev/api/auth/google/callback`
+
+### Availability & Free-Tier Limitations
+- **Laptop availability**: The public URL stays live only while this machine is powered on, awake (disable sleep), connected to the internet, and PostgreSQL, Redis, API, Worker, Caddy, and ngrok are running.
+- **ngrok free tier**: First-time visitors in a browser see ngrok's standard one-click `"Visit Site"` interstitial page before loading the app. After clicking through, same-origin API requests and HTTP-only cookies work normally.
+- **No public DB/Redis exposure**: PostgreSQL (`5432`), Redis (`6379`), and Express API (`4000`) bind strictly to `127.0.0.1` and are never tunneled.
+
+---
+
 ## Demo Video
 
 - Placeholder: `[Add Loom/Drive Demo Video Link Here]`

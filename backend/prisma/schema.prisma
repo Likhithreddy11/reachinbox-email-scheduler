@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EmailStatus {
+  SCHEDULED
+  PROCESSING
+  SENT
+  FAILED
+  RETRYING
+  RATE_LIMITED
+  DELIVERY_UNCERTAIN
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  DISPATCHED
+  FAILED
+}
+
+model User {
+  id                  String               @id @default(uuid()) @db.Uuid
+  googleId            String               @unique @map("google_id")
+  name                String
+  email               String               @unique
+  avatarUrl           String?              @map("avatar_url")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+
+  senders             Sender[]
+  campaigns           Campaign[]
+  emails              Email[]
+  idempotencyRequests IdempotencyRequest[]
+  sessions            Session[]
+
+  @@map("users")
+}
+
+model Session {
+  sid       String   @id
+  userId    String?  @map("user_id") @db.Uuid
+  csrfToken String?  @map("csrf_token")
+  data      Json
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Sender {
+  id                  String     @id @default(uuid()) @db.Uuid
+  userId              String     @map("user_id") @db.Uuid
+  name                String
+  email               String
+  credentialRef       String?    @map("credential_ref")
+  smtpHost            String?    @map("smtp_host")
+  smtpPort            Int?       @map("smtp_port")
+  smtpSecure          Boolean    @default(false) @map("smtp_secure")
+  smtpUser            String?    @map("smtp_user")
+  smtpPassEncrypted   String?    @map("smtp_pass_encrypted")
+  isActive            Boolean    @default(true) @map("is_active")
+  createdAt           DateTime   @default(now()) @map("created_at")
+  updatedAt           DateTime   @updatedAt @map("updated_at")
+
+  user                User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaigns           Campaign[]
+  emails              Email[]
+
+  @@unique([userId, email])
+  @@index([userId, isActive])
+  @@map("senders")
+}
+
+model Campaign {
+  id                  String               @id @default(uuid()) @db.Uuid
+  userId              String               @map("user_id") @db.Uuid
+  senderId            String               @map("sender_id") @db.Uuid
+  subject             String
+  body                String
+  startTime           DateTime             @map("start_time")
+  delayBetweenEmails  Int                  @map("delay_between_emails")
+  hourlyLimit         Int                  @map("hourly_limit")
+  totalRecipients     Int                  @default(0) @map("total_recipients")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sender              Sender               @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  emails              Email[]
+  idempotencyRequests IdempotencyRequest[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([senderId])
+  @@map("campaigns")
+}
+
+model Email {
+  id                    String       @id @default(uuid()) @db.Uuid
+  userId                String       @map("user_id") @db.Uuid
+  campaignId            String       @map("campaign_id") @db.Uuid
+  senderId              String       @map("sender_id") @db.Uuid
+  recipient             String
+  subject               String
+  body                  String
+  originalScheduledAt   DateTime     @map("original_scheduled_at")
+  scheduledAt           DateTime     @map("scheduled_at")
+  sentAt                DateTime?    @map("sent_at")
+  status                EmailStatus  @default(SCHEDULED)
+  attempts              Int          @default(0)
+  maxAttempts           Int          @default(3) @map("max_attempts")
+  errorMessage          String?      @map("error_message")
+  messageId             String?      @unique @map("message_id")
+  previewUrl            String?      @map("preview_url")
+  processingToken       String?      @map("processing_token") @db.Uuid
+  processingStartedAt   DateTime?    @map("processing_started_at")
+  sendAttemptStartedAt  DateTime?    @map("send_attempt_started_at")
+  createdAt             DateTime     @default(now()) @map("created_at")
+  updatedAt             DateTime     @updatedAt @map("updated_at")
+
+  user                  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign              Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  sender                Sender       @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  outboxEvent           OutboxEvent?
+
+  @@unique([campaignId, recipient])
+  @@index([userId, status, scheduledAt])
+  @@index([userId, status, sentAt(sort: Desc)])
+  @@index([status, scheduledAt])
+  @@index([senderId, status])
+  @@index([processingStartedAt])
+  @@map("emails")
+}
+
+model OutboxEvent {
+  id            String       @id @default(uuid()) @db.Uuid
+  emailId       String       @unique @map("email_id") @db.Uuid
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  nextAttemptAt DateTime     @default(now()) @map("next_attempt_at")
+  lockedAt      DateTime?    @map("locked_at")
+  lockedBy      String?      @map("locked_by")
+  lastError     String?      @map("last_error")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  processedAt   DateTime?    @map("processed_at")
+
+  email         Email        @relation(fields: [emailId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([lockedAt])
+  @@map("outbox_events")
+}
+
+model IdempotencyRequest {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  idempotencyKey String   @map("idempotency_key")
+  requestHash    String   @map("request_hash")
+  campaignId     String   @map("campaign_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign       Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, idempotencyKey])
+  @@index([createdAt])
+  @@map("idempotency_requests")
+}

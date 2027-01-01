@@ -1,0 +1,41 @@
+{
+  "name": "reachinbox-email-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-oriented full-stack email job scheduler for ReachInbox.ai (Outbox Labs)",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "infra:up": "docker compose up -d postgres redis",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs -f postgres redis",
+    "db:generate": "npm --workspace=backend run db:generate",
+    "db:migrate": "npm --workspace=backend run db:migrate",
+    "db:migrate:deploy": "npm --workspace=backend run db:migrate:deploy",
+    "db:seed": "npm --workspace=backend run db:seed",
+    "ethereal:setup": "npm --workspace=backend run ethereal:setup",
+    "dev": "concurrently -n api,web -c blue,green \"npm --workspace=backend run dev\" \"npm --workspace=frontend run dev\"",
+    "dev:api": "npm --workspace=backend run dev",
+    "dev:web": "npm --workspace=frontend run dev",
+    "worker": "npm --workspace=backend run worker",
+    "worker:build": "npm --workspace=backend run start:worker",
+    "test": "npm --workspace=backend run test && npm --workspace=frontend run test",
+    "test:unit": "npm --workspace=backend run test:unit && npm --workspace=frontend run test",
+    "test:integration": "npm --workspace=backend run test:integration",
+    "test:e2e": "npm --workspace=frontend run test:e2e",
+    "test:load": "npm --workspace=backend run test:load",
+    "lint": "npm --workspace=backend run lint && npm --workspace=frontend run lint",
+    "typecheck": "npm --workspace=backend run typecheck && npm --workspace=frontend run typecheck",
+    "build": "npm --workspace=backend run build && npm --workspace=frontend run build",
+    "format": "prettier --write \"backend/src/**/*.ts\" \"backend/tests/**/*.ts\" \"frontend/src/**/*.{ts,tsx}\" \"frontend/tests/**/*.ts\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prettier": "^3.5.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

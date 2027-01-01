@@ -1,0 +1,9 @@
+email,name,company
+alice@example.com,Alice Carter,Acme Corp
+"bob.jones@example.com",Bob Jones,"Globex, Inc."
+CAROL@EXAMPLE.COM,Carol Danvers,Stark Labs
+alice@example.com,Alice Duplicate,Acme Corp
+invalid-email-address,Bad Row,Nowhere
+dana+leads@example.org,Dana White,Northwind
+,Missing Email,Empty Co
+eve@example.net,Eve Adams,Contoso

@@ -1,0 +1,5 @@
+frank@example.com
+grace@example.org, heidi@example.net
+FRANK@EXAMPLE.COM
+not-an-email
+ivan@example.com

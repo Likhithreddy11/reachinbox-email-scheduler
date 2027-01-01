@@ -1,0 +1,12 @@
+{
+  "senderId": "REPLACE_WITH_SENDER_UUID",
+  "subject": "Quick question about Q2 outbound",
+  "body": "Hi there,\n\nWe noticed your team is scaling outbound. Would you be open to a brief 10-minute chat next week?\n\nBest,\nReachInbox Demo",
+  "recipients": [
+    "alice@example.com",
+    "bob@example.com"
+  ],
+  "startTime": "2027-01-01T12:00:00.000Z",
+  "delayBetweenEmails": 2000,
+  "hourlyLimit": 50
+}

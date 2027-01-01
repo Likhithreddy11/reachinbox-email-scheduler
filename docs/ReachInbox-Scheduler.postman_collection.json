@@ -1,0 +1,76 @@
+{
+  "info": {
+    "name": "ReachInbox Email Scheduler API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "API collection for testing ReachInbox Email Scheduler endpoints."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "csrfToken", "value": "REPLACE_FROM_GET_AUTH_ME" },
+    { "key": "senderId", "value": "REPLACE_WITH_SENDER_UUID" },
+    { "key": "emailId", "value": "REPLACE_WITH_EMAIL_UUID" },
+    { "key": "campaignId", "value": "REPLACE_WITH_CAMPAIGN_UUID" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/health" }
+    },
+    {
+      "name": "Readiness",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/ready" }
+    },
+    {
+      "name": "Auth - Me (copy csrfToken)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/me" }
+    },
+    {
+      "name": "Senders - List",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/senders" }
+    },
+    {
+      "name": "Emails - Schedule Campaign",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Token", "value": "{{csrfToken}}" },
+          { "key": "Idempotency-Key", "value": "postman-idem-0001" }
+        ],
+        "url": "{{baseUrl}}/api/emails/schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderId\": \"{{senderId}}\",\n  \"subject\": \"Hello from ReachInbox\",\n  \"body\": \"Testing BullMQ delayed scheduling via Postman.\",\n  \"recipients\": [\"alice@example.com\", \"bob@example.com\"],\n  \"startTime\": \"2027-01-01T12:00:00.000Z\",\n  \"delayBetweenEmails\": 2000,\n  \"hourlyLimit\": 50\n}"
+        }
+      }
+    },
+    {
+      "name": "Emails - List Scheduled",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/emails/scheduled?page=1&limit=20" }
+    },
+    {
+      "name": "Emails - List Sent",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/emails/sent?page=1&limit=20" }
+    },
+    {
+      "name": "Emails - Get By ID",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/emails/{{emailId}}" }
+    },
+    {
+      "name": "Campaigns - Get By ID",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/campaigns/{{campaignId}}" }
+    },
+    {
+      "name": "Dashboard - Stats",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/dashboard/stats" }
+    },
+    {
+      "name": "Auth - Logout",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "X-CSRF-Token", "value": "{{csrfToken}}" }],
+        "url": "{{baseUrl}}/api/auth/logout"
+      }
+    }
+  ]
+}
